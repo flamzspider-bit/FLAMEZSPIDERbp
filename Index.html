@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S.</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --cyan: #00d4ff;
+    --cyan-dim: #0090bb;
+    --cyan-glow: rgba(0,212,255,0.15);
+    --orange: #ff6b00;
+    --bg: #010b14;
+    --panel: rgba(0,20,35,0.85);
+    --border: rgba(0,212,255,0.25);
+    --text: #c8eeff;
+    --dim: #4a7a94;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridShift 20s linear infinite;
+    pointer-events: none;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, transparent 30%, #010b14 80%);
+    pointer-events: none;
+  }
+
+  @keyframes gridShift {
+    0% { transform: translate(0,0); }
+    100% { transform: translate(40px, 40px); }
+  }
+
+  /* Scan line */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scan 4s linear infinite;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  @keyframes scan {
+    0% { top: 0; }
+    100% { top: 100vh; }
+  }
+
+  /* HUD corners */
+  .hud-corner {
+    position: fixed;
+    width: 60px; height: 60px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-corner::before, .hud-corner::after {
+    content: '';
+    position: absolute;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .hud-corner::before { width: 100%; height: 2px; }
+  .hud-corner::after { width: 2px; height: 100%; }
+  .hud-corner.tl { top: 20px; left: 20px; }
+  .hud-corner.tr { top: 20px; right: 20px; transform: scaleX(-1); }
+  .hud-corner.bl { bottom: 20px; left: 20px; transform: scaleY(-1); }
+  .hud-corner.br { bottom: 20px; right: 20px; transform: scale(-1); }
+
+  /* Status bar top */
+  .status-bar {
+    position: fixed;
+    top: 30px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    display: flex; gap: 30px;
+    z-index: 20;
+    animation: fadeIn 1s ease;
+  }
+
+  .status-item { display: flex; align-items: center; gap: 6px; }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 6px var(--cyan);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Main container */
+  .main {
+    position: relative;
+    z-index: 5;
+    width: min(800px, 96vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  /* JARVIS title */
+  .title-block {
+    text-align: center;
+    animation: fadeIn 1.2s ease;
+  }
+
+  .title-block h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 900;
+    letter-spacing: 10px;
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan), 0 0 60px rgba(0,212,255,0.4);
+    line-height: 1;
+  }
+
+  .title-block .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 5px;
+    color: var(--dim);
+    margin-top: 6px;
+  }
+
+  /* Arc reactor ring */
+  .reactor-ring {
+    position: relative;
+    width: 120px; height: 120px;
+    margin-bottom: 4px;
+  }
+
+  .reactor-ring svg {
+    width: 100%; height: 100%;
+    animation: rotateSlow 8s linear infinite;
+  }
+
+  .reactor-ring .inner {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .reactor-ring .inner-ring {
+    width: 60px; height: 60px;
+    border: 2px solid var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 15px var(--cyan), inset 0 0 15px var(--cyan-glow);
+    animation: rotateSlow 4s linear infinite reverse;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .reactor-ring .core {
+    width: 28px; height: 28px;
+    background: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 20px var(--cyan), 0 0 40px var(--cyan), 0 0 80px rgba(0,212,255,0.5);
+    animation: corePulse 2s ease-in-out infinite;
+  }
+
+  @keyframes rotateSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes corePulse {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.15); opacity: 0.8; }
+  }
+
+  /* Chat panel */
+  .chat-panel {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 30px rgba(0,212,255,0.08), inset 0 0 30px rgba(0,0,0,0.3);
+    animation: fadeIn 1.4s ease;
+  }
+
+  .chat-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,212,255,0.05);
+  }
+
+  .chat-header span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+  }
+
+  .chat-header .indicators { display: flex; gap: 8px; }
+  .indicator { width: 8px; height: 8px; border-radius: 50%; }
+  .ind-green { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+  .ind-yellow { background: #ffcc00; box-shadow: 0 0 6px #ffcc00; animation: pulse 1.5s infinite; }
+  .ind-red { background: #ff3344; box-shadow: 0 0 6px #ff3344; }
+
+  .messages {
+    height: 280px;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--cyan-dim); border-radius: 2px; }
+
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    animation: msgIn 0.3s ease;
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+  }
+
+  .msg.user .msg-label { color: var(--orange); text-align: right; }
+
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: 3px;
+    font-size: 14px;
+    line-height: 1.6;
+    font-weight: 500;
+    max-width: 90%;
+  }
+
+  .msg.jarvis .msg-bubble {
+    background: rgba(0,212,255,0.07);
+    border: 1px solid rgba(0,212,255,0.2);
+    color: var(--text);
+    align-self: flex-start;
+    border-left: 3px solid var(--cyan);
+  }
+
+  .msg.user .msg-bubble {
+    background: rgba(255,107,0,0.08);
+    border: 1px solid rgba(255,107,0,0.25);
+    color: #ffd4a8;
+    align-self: flex-end;
+    border-right: 3px solid var(--orange);
+    text-align: right;
+  }
+
+  /* Thinking indicator */
+  .thinking {
+    display: flex; gap: 5px; align-items: center;
+    padding: 10px 14px;
+    align-self: flex-start;
+  }
+
+  .think-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    animation: thinkBounce 1s infinite;
+  }
+  .think-dot:nth-child(2) { animation-delay: 0.15s; }
+  .think-dot:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes thinkBounce {
+    0%,80%,100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Input */
+  .input-row {
+    display: flex;
+    gap: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .input-prefix {
+    padding: 14px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--cyan);
+    background: rgba(0,212,255,0.05);
+    border-right: 1px solid var(--border);
+    user-select: none;
+    display: flex; align-items: center;
+  }
+
+  #user-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 14px 16px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: 0.5px;
+  }
+
+  #user-input::placeholder { color: var(--dim); }
+
+  .send-btn {
+    padding: 14px 20px;
+    background: rgba(0,212,255,0.1);
+    border: none;
+    border-left: 1px solid var(--border);
+    color: var(--cyan);
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+  }
+
+  .send-btn:hover {
+    background: rgba(0,212,255,0.2);
+    box-shadow: inset 0 0 15px rgba(0,212,255,0.1);
+  }
+
+  .send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Bottom data strip */
+  .data-strip {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    animation: fadeIn 1.6s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Waveform decorative */
+  .wave-bar {
+    display: flex; gap: 3px; align-items: center; height: 20px;
+  }
+
+  .wave-segment {
+    width: 3px;
+    background: var(--cyan-dim);
+    border-radius: 1px;
+    animation: wave 1s ease-in-out infinite;
+  }
+
+  @keyframes wave {
+    0%,100% { height: 4px; opacity: 0.3; }
+    50% { height: 16px; opacity: 0.8; }
+  }
+
+  /* Voice btn */
+  .voice-btn {
+    padding: 14px 16px;
+    background: transparent;
+    border: none;
+    border-left: 1px solid var(--border);
+    color: var(--dim);
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .voice-btn:hover { color: var(--cyan); }
+  .voice-btn.recording { color: var(--orange); }
+  .voice-btn.recording .voice-icon { animation: pulse 0.8s infinite; }
+
+  .voice-icon { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+<div class="hud-corner tl"></div>
+<div class="hud-corner tr"></div>
+<div class="hud-corner bl"></div>
+<div class="hud-corner br"></div>
+
+<div class="status-bar">
+  <div class="status-item"><div class="status-dot"></div> ONLINE</div>
+  <div class="status-item" id="clock-display">--:--:--</div>
+  <div class="status-item"><div class="status-dot"></div> SECURE</div>
+</div>
+
+<div class="main">
+  <!-- Arc reactor -->
+  <div class="reactor-ring">
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="55" fill="none" stroke="rgba(0,212,255,0.15)" stroke-width="1"/>
+      <circle cx="60" cy="60" r="55" fill="none" stroke="var(--cyan)" stroke-width="1.5"
+        stroke-dasharray="12 6" opacity="0.6"/>
+      <circle cx="60" cy="60" r="45" fill="none" stroke="rgba(0,212,255,0.1)" stroke-width="8"
+        stroke-dasharray="3 5"/>
+    </svg>
+    <div class="inner">
+      <div class="inner-ring">
+        <div class="core"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title -->
+  <div class="title-block">
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM &nbsp;·&nbsp; v4.1</div>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <span>NEURAL INTERFACE // ACTIVE SESSION</span>
+      <div class="indicators">
+        <div class="indicator ind-red"></div>
+        <div class="indicator ind-yellow"></div>
+        <div class="indicator ind-green"></div>
+      </div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="msg jarvis">
+        <div class="msg-label">J.A.R.V.I.S. // INIT</div>
+        <div class="msg-bubble">Good day. All systems are online and fully operational. I'm ready to assist you, sir. What would you like to know?</div>
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-prefix">&gt;_</div>
+      <input type="text" id="user-input" placeholder="Issue a command or ask a question..." autocomplete="off"/>
+      <button class="voice-btn" id="voice-btn" title="Voice input">
+        <svg class="voice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M19 10a7 7 0 0 1-14 0"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+          <line x1="8" y1="22" x2="16" y2="22"/>
+        </svg>
+      </button>
+      <button class="send-btn" id="send-btn">SEND</button>
+    </div>
+  </div>
+
+  <!-- Data strip -->
+  <div class="data-strip">
+    <span>SYS: NOMINAL</span>
+    <div class="wave-bar" id="wave-bar">
+      <div class="wave-segment" style="animation-delay:0s"></div>
+      <div class="wave-segment" style="animation-delay:0.08s"></div>
+      <div class="wave-segment" style="animation-delay:0.16s"></div>
+      <div class="wave-segment" style="animation-delay:0.24s"></div>
+      <div class="wave-segment" style="animation-delay:0.32s"></div>
+      <div class="wave-segment" style="animation-delay:0.4s"></div>
+      <div class="wave-segment" style="animation-delay:0.48s"></div>
+    </div>
+    <span id="msg-count">MSG: 1</span>
+  </div>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+const voiceBtn = document.getElementById('voice-btn');
+const msgCountEl = document.getElementById('msg-count');
+let msgCount = 1;
+let recognition = null;
+let isRecording = false;
+
+// Clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock-display').textContent =
+    now.toLocaleTimeString('en-US', {hour12: false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Conversation history for multi-turn
+const conversationHistory = [];
+
+function addMessage(role, text) {
+  const msg = document.createElement('div');
+  msg.className = `msg ${role === 'assistant' ? 'jarvis' : 'user'}`;
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = role === 'assistant' ? 'J.A.R.V.I.S.' : 'OPERATOR';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.textContent = text;
+  msg.appendChild(label);
+  msg.appendChild(bubble);
+  messagesEl.appendChild(msg);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  msgCount++;
+  msgCountEl.textContent = `MSG: ${msgCount}`;
+}
+
+function showThinking() {
+  const el = document.createElement('div');
+  el.className = 'thinking';
+  el.id = 'thinking';
+  for (let i = 0; i < 3; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'think-dot';
+    el.appendChild(dot);
+  }
+  messagesEl.appendChild(el);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return el;
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  inputEl.value = '';
+  sendBtn.disabled = true;
+  addMessage('user', text);
+
+  conversationHistory.push({ role: 'user', content: text });
+  const thinking = showThinking();
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), Tony Stark's sophisticated AI assistant from Iron Man. You speak with calm confidence, dry wit, and impeccable precision. You address the user as "sir" occasionally. You are highly intelligent, sometimes subtly sarcastic but always helpful. Keep responses concise — 1-3 sentences unless more detail is truly needed. No markdown formatting. Speak naturally in character.`,
+        messages: conversationHistory
+      })
+    });
+
+    const data = await response.json();
+    thinking.remove();
+
+    const reply = data.content?.map(b => b.text || '').join('') || "I'm afraid I encountered an anomaly, sir.";
+    conversationHistory.push({ role: 'assistant', content: reply });
+    addMessage('assistant', reply);
+
+  } catch (err) {
+    thinking.remove();
+    addMessage('assistant', "I appear to be experiencing a connectivity issue, sir. My apologies.");
+  }
+
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+// Enter key
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !sendBtn.disabled) sendMessage();
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+// Voice input
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+
+  recognition.onresult = (e) => {
+    inputEl.value = e.results[0][0].transcript;
+    isRecording = false;
+    voiceBtn.classList.remove('recording');
+  };
+
+  recognition.onend = () => {
+    isRecording = false;
+    voiceBtn.classList.remove('recording');
+  };
+
+  voiceBtn.addEventListener('click', () => {
+    if (!isRecording) {
+      recognition.start();
+      isRecording = true;
+      voiceBtn.classList.add('recording');
+    } else {
+      recognition.stop();
+    }
+  });
+} else {
+  voiceBtn.style.display = 'none';
+}
+</script>
+</body>
+</html>
